@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 
 namespace api.makebe.agenda.domain.Helpers
 {
@@ -108,6 +108,27 @@ namespace api.makebe.agenda.domain.Helpers
         {
             if (string.IsNullOrWhiteSpace(valor))
                 return null;
+
+            var cultura = new CultureInfo("pt-BR");
+
+            if (DateTime.TryParseExact(
+                valor.Trim(),
+                "dd/MM/yyyy HH:mm:ss",
+                cultura,
+                DateTimeStyles.None,
+                out var dataExtensa))
+            {
+                return dataExtensa;
+            }
+
+            if (DateTime.TryParse(
+                valor,
+                cultura,
+                DateTimeStyles.None,
+                out var dataCulturaPtBr))
+            {
+                return dataCulturaPtBr;
+            }
 
             return DateTime.TryParse(valor, out var data)
                 ? data

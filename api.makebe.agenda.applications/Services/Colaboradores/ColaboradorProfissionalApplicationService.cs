@@ -49,6 +49,8 @@ namespace api.makebe.agenda.applications.Services.Colaboradores
         public async Task<ResponseModel<ColaboradorProfissionalDTO>> BuscarUsuarioPorId(int id)
         {
             var colaborador = await _colaboradorProfissionalDomainService.BuscarPorId(id);
+
+
             if (colaborador.Id == 0)
                 _validationService.RetornarListaVazia(nameof(ColaboradorProfissional), BaseConstant.ListaVazia);
 
