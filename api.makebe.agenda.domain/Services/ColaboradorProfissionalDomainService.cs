@@ -69,11 +69,18 @@ namespace api.makebe.agenda.domain.Services
         public async Task<int> Salvar(ColaboradorProfissional colaborador)
         {
             colaborador.ServicoId = colaborador.Servicos?.FirstOrDefault()?.IdServico ?? colaborador.ServicoId;
+
+            Console.WriteLine(
+    $"[ColaboradorProfissional] Dados: {System.Text.Json.JsonSerializer.Serialize(colaborador)}"
+);
+
             if (colaborador.Id == 0)
             {
                 colaborador.DataAtualizacao = DateTime.Now;
                 colaborador.DataCadastro = DateTime.Now;
                 colaborador.Status = true;
+
+
                 var retornoSalvar = await _ColaboradorProfissionalRepository.Salvar(colaborador);
                 await AtualizarServicos(colaborador.ColaboradorId, colaborador.Servicos);
                 return retornoSalvar;
