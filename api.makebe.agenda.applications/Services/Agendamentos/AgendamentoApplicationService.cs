@@ -104,6 +104,7 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
             agendamentoDTO.Periodo = servico?.Periodo ?? 0;
             agendamentoDTO.DataInicioAgendamento = ValoresHelper.MontarDate(agendamentoDTO.DataInicioAgendamentoExtenso, agendamentoDTO.Data) ?? DateTime.Now;
             agendamentoDTO.DataTerminoAgendamento = agendamentoDTO.MontarDataTermino();
+            agendamentoDTO.DescricaoServico = servico?.Descricao;
 
             Console.WriteLine($"MontarDate={agendamentoDTO.DataInicioAgendamento}");
 
