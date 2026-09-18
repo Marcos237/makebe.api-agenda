@@ -50,7 +50,12 @@ namespace api.makebe.agenda.infra.data.Repositorys
         public async Task<ColaboradorDTO> BuscarPorId(int id)
         {
 
-            var sql = @"SELECT c.Id, CAST(c.UsuarioId AS CHAR) AS UsuarioCodigo, c.DataAtualizacao, c.Status, c.IsGestor FROM Colaborador c WHERE c.Id = @Id AND c.Status = 1";
+            var sql = @"SELECT c.Id, CAST(c.UsuarioId AS CHAR) AS UsuarioCodigo, c.DataAtualizacao, c.Status, c.IsGestor, l.RazaoSocial , u.Nome  
+                     FROM `Makebe.Agenda`.Colaborador c
+                     INNER JOIN `Makebe.Agenda`.ColaboradorProfissional cp ON cp.ColaboradorId = c.Id 
+                     INNER JOIN `Makebe.Agenda`.Loja l ON l.Id  = cp.LojaId 
+                     INNER JOIN `Makebe.Sessao`.Usuario u ON u.Id = c.UsuarioId 
+                      WHERE c.Id = @Id AND c.Status = 1";
             var retorno = await _dbAgenda.Connection.QueryFirstOrDefaultAsync<ColaboradorDTO>(sql, new { Id = id }) ?? new ColaboradorDTO();
             return retorno;
 
