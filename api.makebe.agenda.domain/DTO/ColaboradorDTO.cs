@@ -18,6 +18,7 @@
         public string? UrlImagem { get; set; }
         public string? DescricaoStatus { get; set; }
         public string? RazaoSocial { get; set; }
+        public string? DescricaoServico { get; set; }
         public bool IsGestor { get; set; }
     }
 }

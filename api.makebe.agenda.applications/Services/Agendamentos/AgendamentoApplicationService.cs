@@ -125,7 +125,7 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
                 await _busEvent.PublishAsync(new EnviarMensagemWhatsApp
                 {
                     Telefone = agendamentoDTO.TelefoneCliente ?? string.Empty,
-                    Mensagem = $"Olá {agendamentoDTO.NomeCliente ?? string.Empty}. Um agendamento da {agendamentoDTO.RazaoSocial ?? string.Empty} foi realizado em seu nome para o dia {agendamentoDTO.DataInicioAgendamento:dd/MM/yyyy}, com o profissional {agendamentoDTO.NomeColaborador ?? string.Empty}, às {agendamentoDTO.DataInicioAgendamento:HH:mm}. Em caso de dúvida, acesse https://www.makebeapp.com.br"
+                    Mensagem = $"Olá {agendamentoDTO.NomeCliente ?? string.Empty}. Um agendamento da {agendamentoDTO.RazaoSocial ?? string.Empty} foi realizado em seu nome para o dia {agendamentoDTO.DataInicioAgendamento:dd/MM/yyyy}, com o profissional {agendamentoDTO.NomeColaborador ?? string.Empty}, às {agendamentoDTO.DataInicioAgendamento:HH:mm}. Serviço: {agendamentoDTO.DescricaoServico ?? string.Empty}. Em caso de dúvida, acesse https://www.makebeapp.com.br"
                 });
             }
 
