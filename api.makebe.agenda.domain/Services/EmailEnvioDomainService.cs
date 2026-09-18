@@ -37,6 +37,7 @@ namespace api.makebe.agenda.domain.Services
             var dadosCliente = await BuscarDadosUsuario(agendamentoDTO.IdUsuario);
             var dadosProfissional = await BuscarDadosProfissional(agendamentoDTO.IdColaborador);
 
+
             var emails = new List<EmailEnvio>();
 
             if (!string.IsNullOrWhiteSpace(dadosCliente.Email))
@@ -47,9 +48,11 @@ namespace api.makebe.agenda.domain.Services
 
             foreach (var email in emails)
                 await _emailEnvioRepository.Salvar(email);
+
+            agendamentoDTO.TelefoneCliente = dadosCliente.TelefoneCliente;
         }
 
-        private async Task<(string Nome, string Email)> BuscarDadosUsuario(string? idUsuario)
+        private async Task<(string Nome, string Email, string? TelefoneCliente)> BuscarDadosUsuario(string? idUsuario)
         {
             var usuarioEvent = new UsuarioConsultadoPorIdEvent()
             {
@@ -65,10 +68,12 @@ namespace api.makebe.agenda.domain.Services
 
             var email = responseEvent.UsuarioConsultadoRetorno?.Email ?? string.Empty;
 
-            return (nome, email);
+            var TelefoneCliente = responseEvent.UsuarioConsultadoRetorno?.Telefone;
+
+            return (nome, email, TelefoneCliente);
         }
 
-        private async Task<(string Nome, string Email)> BuscarDadosProfissional(string? idColaborador)
+        private async Task<(string Nome, string Email, string? Telefone)> BuscarDadosProfissional(string? idColaborador)
         {
             var colaborador = await _colaboradorDomainService.BuscarColaboradorPorId(Convert.ToInt32(TextoHelper.GetNumeros(idColaborador ?? "0")));
             var usuarioId = colaborador.UsuarioCodigo ?? colaborador.UsuarioId?.ToString() ?? string.Empty;

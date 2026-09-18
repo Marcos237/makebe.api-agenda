@@ -7,11 +7,13 @@ using api.makebe.agenda.domain.Extensions;
 using api.makebe.agenda.domain.Helpers;
 using api.makebe.agenda.domain.Interfaces.Services;
 using api.makebe.agenda.infra.crosscutting.Entidades;
+using api.makebe.agenda.infra.crosscutting.Events.Interfaces;
 using api.makebe.agenda.infra.crosscutting.Notifications.Interfaces;
 using api.makebe.agenda.infra.crosscutting.Services.Interfaces;
 using AutoMapper;
 using ContasEvent;
 using lib.makebe.domain.Interfaces.Services;
+using Makebe.Chatbot.Application.Contracts;
 using UsuariosEvent;
 
 namespace api.makebe.agenda.applications.Services.Agendamentos
@@ -28,12 +30,13 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
         private readonly IUsuarioSessaoDomainService _usuarioSessaoDomainService;
         private readonly IServicosDomainService _servicosDomainService;
         private readonly IEmailEnvioDomainService _emailEnvioDomainService;
+        private readonly IBusEvent _busEvent;
 
         public AgendamentoApplicationService(IAgendamentoDomainService agendamentoDomainService, INotificationContext notificationContext,
             IContaEventCrossCuttingService contaEventCrossCuttingService, IUsuarioEventCrossCuttingService usuarioEventCrossCuttingService,
             IUsuarioClienteConsultadosCrosCuttingService consultadosCrosCuttingService, IMapper mapper, IValidationService<AgendamentoDTO> validationService,
             IUsuarioSessaoDomainService usuarioSessaoDomainService, IServicosDomainService servicosDomainService,
-            IEmailEnvioDomainService emailEnvioDomainService)
+            IEmailEnvioDomainService emailEnvioDomainService, IBusEvent busEvent)
         {
             _agendamentoDomainService = agendamentoDomainService;
             _notificationContext = notificationContext;
@@ -45,6 +48,7 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
             _usuarioSessaoDomainService = usuarioSessaoDomainService;
             _servicosDomainService = servicosDomainService;
             _emailEnvioDomainService = emailEnvioDomainService;
+            _busEvent = busEvent;
         }
         public async Task<ResponseModel<PaginacaoDTO<AgendamentoDTO>>> BuscarAgendamentoPaginado(PaginacaoDTO<AgendamentoDTO> paginacao, string usuario)
         {
@@ -79,15 +83,6 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
             var conta = await _contaEventCrossCuttingService.BuscarContaPorId(usuario);
             var idsUsuarios = new List<string>();
             var response = await _agendamentoDomainService.BuscarPorAnoConta(ano, id, conta?.Id.ToString() ?? string.Empty);
-            foreach (var agendamento in response)
-                idsUsuarios.Add(agendamento?.IdUsuario ?? string.Empty);
-
-            var eventos = new UsuariosConsutadosPorIdsEvent() { Ids = idsUsuarios };
-            var usuariosEvent = (await _usuarioEventCrossCuttingService.BuscarUsuariosPorIds(eventos)).UsuariosConsultadosRetorno ??
-                Enumerable.Empty<UsuarioEvent>();
-
-            foreach (var agendamento in response)
-                agendamento.NomeUsuario = usuariosEvent.Where(usuario => PropiedadesHelper.GuidToStringOrEmpty(usuario.Id) == agendamento.IdUsuario).FirstOrDefault()?.Nome;
 
             return ResponseModelHelper<AgendamentoDTO>.RetornarResponseModel(response, _notificationContext.Notifications);
         }
@@ -125,7 +120,14 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
             await _usuarioSessaoDomainService.AtualizarSessao(retornoSessaoAtual, usuario ?? string.Empty);
 
             if (response > 0)
+            {
                 await _emailEnvioDomainService.GerarEmailsAgendamento(agendamentoDTO);
+                await _busEvent.PublishAsync(new EnviarMensagemWhatsApp
+                {
+                    Telefone = agendamentoDTO.TelefoneCliente ?? string.Empty,
+                    Mensagem = $"Olá {agendamentoDTO.NomeCliente ?? string.Empty}. Um agendamento da {agendamentoDTO.RazaoSocial ?? string.Empty} foi realizado em seu nome. Em caso de dúvida entrar no site https://www.makebeapp.com.br"
+                });
+            }
 
             return ResponseModelHelper<AgendamentoDTO>.RetornarResponseModel(agendamentoDTO, _notificationContext.Notifications);
         }

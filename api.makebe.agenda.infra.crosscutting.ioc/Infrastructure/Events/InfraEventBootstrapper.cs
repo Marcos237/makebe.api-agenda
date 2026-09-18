@@ -2,29 +2,20 @@ using api.makebe.agenda.applications.Consumers;
 using api.makebe.agenda.infra.crosscutting.Entidades.Constants;
 using api.makebe.agenda.infra.crosscutting.Events;
 using api.makebe.agenda.infra.crosscutting.Events.Interfaces;
-using AgendamentoPersistenciaEvent;
-using ColaboradorAgendamentoEvent;
-using DesativarAgendamentoEvent;
 using MassTransit;
-using MeusAgendamentosEvent;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using PesquisarVitrineEvent;
-using PeriodoDisponivelAgendamentoEvent;
-using System;
 using System.Net.Mime;
 
 namespace api.makebe.agenda.infra.crosscutting.ioc.Infrastructure.Events
 {
     public static class InfraEventBootstrapper
     {
-        private const ushort EndpointPrefetchCount = 4;
-        private const int EndpointConcurrentMessageLimit = 2;
-        private static readonly TimeSpan EndpointRetryInterval = TimeSpan.FromMinutes(1);
-        private static readonly TimeSpan EndpointProcessingTimeout = TimeSpan.FromMinutes(1);
-        private static readonly TimeSpan EndpointMessageTtl = TimeSpan.FromMinutes(5);
+        private const ushort PrefetchCount = 4;
+        private const int ConcurrentMessageLimit = 2;
 
-        public static void InitializeInfraEventBootstrapper(this IServiceCollection services)
+        public static void InitializeInfraEventBootstrapper(
+            this IServiceCollection services)
         {
             services.AddMassTransit(busConfigurator =>
             {
@@ -41,103 +32,119 @@ namespace api.makebe.agenda.infra.crosscutting.ioc.Infrastructure.Events
 
                 busConfigurator.UsingRabbitMq((context, configuracao) =>
                 {
-                    var configuration = context.GetRequiredService<IConfiguration>();
-                    configuracao.DefaultContentType = new ContentType("application/json");
+                    var configuration =
+                        context.GetRequiredService<IConfiguration>();
+
+                    configuracao.DefaultContentType =
+                        new ContentType("application/json");
+
                     configuracao.UseRawJsonDeserializer();
 
-                    configuracao.Host(new Uri(configuration[RabbitMQConstant.HostName] ?? string.Empty), host =>
-                    {
-                        host.Username(configuration[RabbitMQConstant.User] ?? string.Empty);
-                        host.Password(configuration[RabbitMQConstant.Senha] ?? string.Empty);
-                    });
+                    configuracao.Host(
+                        new Uri(
+                            configuration[RabbitMQConstant.HostName]
+                            ?? throw new InvalidOperationException(
+                                "RabbitMQ HostName não configurado.")),
+                        host =>
+                        {
+                            host.Username(
+                                configuration[RabbitMQConstant.User]
+                                ?? throw new InvalidOperationException(
+                                    "RabbitMQ User não configurado."));
 
-                    configuracao.ReceiveEndpoint("lojas-vitrine-publicadas-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "lojas-vitrine-publicadas-queue");
-                        e.ConfigureConsumer<LojasVitrinePublicadasConsumer>(context);
-                    });
+                            host.Password(
+                                configuration[RabbitMQConstant.Senha]
+                                ?? throw new InvalidOperationException(
+                                    "RabbitMQ Senha não configurada."));
+                        });
 
-                    configuracao.ReceiveEndpoint("colaborador-profissional-publicado-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "colaborador-profissional-publicado-queue");
-                        e.ConfigureConsumer<ColaboradorProfissionalPublicadoConsumer>(context);
-                    });
+                    ConfigureEndpoint<LojasVitrinePublicadasConsumer>(
+                        configuracao,
+                        context,
+                        "lojas-vitrine-publicadas-queue");
 
-                    configuracao.ReceiveEndpoint("colaborador-portifolio-imagem-publicado-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "colaborador-portifolio-imagem-publicado-queue");
-                        e.ConfigureConsumer<ColaboradorPortifolioImagemPublicadoConsumer>(context);
-                    });
+                    ConfigureEndpoint<ColaboradorProfissionalPublicadoConsumer>(
+                        configuracao,
+                        context,
+                        "colaborador-profissional-publicado-queue");
 
-                    configuracao.ReceiveEndpoint("endereco-loja-publicado-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "endereco-loja-publicado-queue");
-                        e.ConfigureConsumer<EnderecoLojaConsumer>(context);
-                    });
+                    ConfigureEndpoint<ColaboradorPortifolioImagemPublicadoConsumer>(
+                        configuracao,
+                        context,
+                        "colaborador-portifolio-imagem-publicado-queue");
 
-                    configuracao.ReceiveEndpoint("colaborador-agendamento-publicado-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "colaborador-agendamento-publicado-queue");
-                        e.ConfigureConsumer<ColaboradorAgendamentoConsumer>(context);
-                    });
+                    ConfigureEndpoint<EnderecoLojaConsumer>(
+                        configuracao,
+                        context,
+                        "endereco-loja-publicado-queue");
 
-                    configuracao.ReceiveEndpoint("periodo-disponivel-agendamento-publicado-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "periodo-disponivel-agendamento-publicado-queue");
-                        e.ConfigureConsumer<PeriodoDisponivelAgendamentoConsumer>(context);
-                    });
+                    ConfigureEndpoint<ColaboradorAgendamentoConsumer>(
+                        configuracao,
+                        context,
+                        "colaborador-agendamento-publicado-queue");
 
-                    configuracao.ReceiveEndpoint("agendamento-persistido-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "agendamento-persistido-queue");
-                        e.ConfigureConsumer<AgendamentoPersistidoConsumer>(context);
-                    });
+                    ConfigureEndpoint<PeriodoDisponivelAgendamentoConsumer>(
+                        configuracao,
+                        context,
+                        "periodo-disponivel-agendamento-publicado-queue");
 
-                    configuracao.ReceiveEndpoint("meus-agendamentos-publicado-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "meus-agendamentos-publicado-queue");
-                        e.ConfigureConsumer<MeusAgendamentosConsumer>(context);
-                    });
+                    ConfigureEndpoint<AgendamentoPersistidoConsumer>(
+                        configuracao,
+                        context,
+                        "agendamento-persistido-queue");
 
-                    configuracao.ReceiveEndpoint("desativar-agendamento-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "desativar-agendamento-queue");
-                        e.ConfigureConsumer<DesativarAgendamentoConsumer>(context);
-                    });
+                    ConfigureEndpoint<MeusAgendamentosConsumer>(
+                        configuracao,
+                        context,
+                        "meus-agendamentos-publicado-queue");
 
-                    configuracao.ReceiveEndpoint("pesquisar-vitrine-queue", e =>
-                    {
-                        ConfigureEndpointPolicies(e, "pesquisar-vitrine-queue");
-                        e.ConfigureConsumer<PesquisarVitrineConsumer>(context);
-                    });
+                    ConfigureEndpoint<DesativarAgendamentoConsumer>(
+                        configuracao,
+                        context,
+                        "desativar-agendamento-queue");
+
+                    ConfigureEndpoint<PesquisarVitrineConsumer>(
+                        configuracao,
+                        context,
+                        "pesquisar-vitrine-queue");
                 });
             });
+
             services.AddScoped<IBusEvent, BusEvent>();
         }
 
-        private static void ConfigureEndpointPolicies(IRabbitMqReceiveEndpointConfigurator endpointConfigurator, string queueName)
+        private static void ConfigureEndpoint<TConsumer>(
+            IRabbitMqBusFactoryConfigurator configuracao,
+            IBusRegistrationContext context,
+            string queueName)
+            where TConsumer : class, IConsumer
         {
-            endpointConfigurator.PrefetchCount = EndpointPrefetchCount;
-            endpointConfigurator.ConcurrentMessageLimit = EndpointConcurrentMessageLimit;
-
-            endpointConfigurator.UseMessageRetry(retryConfigurator =>
+            configuracao.ReceiveEndpoint(queueName, endpoint =>
             {
-                retryConfigurator.Interval(1, EndpointRetryInterval);
-            });
+                endpoint.PrefetchCount = PrefetchCount;
+                endpoint.ConcurrentMessageLimit = ConcurrentMessageLimit;
 
-            endpointConfigurator.UseTimeout(timeoutConfigurator =>
-            {
-                timeoutConfigurator.Timeout = EndpointProcessingTimeout;
-            });
+                ConfigureRetry(endpoint);
 
-            endpointConfigurator.SetQueueArgument("x-message-ttl", (int)EndpointMessageTtl.TotalMilliseconds);
-            endpointConfigurator.SetQueueArgument("x-dead-letter-exchange", string.Empty);
-            endpointConfigurator.SetQueueArgument("x-dead-letter-routing-key", BuildExpiredQueueName(queueName));
+                endpoint.ConfigureConsumer<TConsumer>(context);
+            });
         }
 
-        private static string BuildExpiredQueueName(string queueName)
+        private static void ConfigureRetry(
+            IRabbitMqReceiveEndpointConfigurator endpoint)
         {
-            return $"{queueName}-expired";
+            endpoint.UseMessageRetry(retry =>
+            {
+                retry.Immediate(2);
+            });
+
+            endpoint.UseDelayedRedelivery(redelivery =>
+            {
+                redelivery.Intervals(
+                    TimeSpan.FromSeconds(30),
+                    TimeSpan.FromMinutes(2),
+                    TimeSpan.FromMinutes(5));
+            });
         }
     }
 }

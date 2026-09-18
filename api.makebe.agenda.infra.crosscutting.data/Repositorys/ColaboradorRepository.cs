@@ -1,6 +1,7 @@
 ﻿using api.makebe.agenda.domain.DTO;
 using api.makebe.agenda.domain.Entidades;
 using api.makebe.agenda.domain.Interfaces.Repositorys;
+using api.makebe.agenda.infra.crosscutting.Entidades;
 using Dapper;
 
 namespace api.makebe.agenda.infra.data.Repositorys
@@ -20,6 +21,31 @@ namespace api.makebe.agenda.infra.data.Repositorys
                         WHERE c.UsuarioId  = @UsuarioId";
             var retorno = await _dbAgenda.Connection.QueryFirstOrDefaultAsync<ColaboradorDTO>(sql, new { UsuarioId = id }) ?? new ColaboradorDTO();
             return retorno;
+        }
+        public async Task<ContaEvent?> BuscarContaPorUsuarioId(Guid usuarioId)
+        {
+            var sql = @"SELECT
+                            Id,
+                            UsuarioId,
+                            ContaId,
+                            Nome,
+                            CAST(PermissaoId AS CHAR) AS PermissaoId
+                        FROM `Makebe.Agenda`.vw_colaborador
+                        WHERE UsuarioId = @UsuarioId
+                        ORDER BY Nome";
+
+            var colaborador = await _dbAgenda.Connection.QueryFirstOrDefaultAsync<ColaboradorDTO>(
+                sql,
+                new { UsuarioId = usuarioId });
+
+            if (colaborador?.ContaId is null)
+                return null;
+
+            return new ContaEvent
+            {
+                Id = colaborador.ContaId,
+                UsuarioId = colaborador.UsuarioId
+            };
         }
         public async Task<ColaboradorDTO> BuscarPorId(int id)
         {
