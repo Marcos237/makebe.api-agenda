@@ -25,5 +25,6 @@ namespace api.makebe.agenda.domain.DTO
         public int IdColaborador { get; set; }
         public string? DataInicioAgendamento { get; set; }
         public string? DataTerminoAgendamento { get; set; }
+        public IEnumerable<string> DiaBloqueado { get; set; } = Enumerable.Empty<string>();
     }
 }

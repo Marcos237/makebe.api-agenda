@@ -13,6 +13,7 @@ using api.makebe.agenda.applications.Mappers.ServicoMappers;
 using AutoMapper;
 using lib.makebe.Applications.Mappers;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace api.makebe.agenda.infra.crosscutting.ioc.Applications
 {
@@ -54,7 +55,7 @@ namespace api.makebe.agenda.infra.crosscutting.ioc.Applications
                 mc.AddProfile(new PaginacaoDTOMap());
                 mc.AddProfile(new AgendamentoDtoToAgendamentoMap());
                 mc.AddProfile(new ColaboradorProfissionalDTOToColaboradorDTOMap());
-            });
+            }, NullLoggerFactory.Instance);
 
             IMapper mapper = mapperConfig.CreateMapper();
             services.AddSingleton(mapper);

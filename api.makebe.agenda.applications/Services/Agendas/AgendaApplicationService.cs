@@ -29,9 +29,11 @@ namespace api.makebe.agenda.applications.Services.Agendas
         private readonly IUsuarioSessaoDomainService _usuarioSessaoDomainService;
         private readonly IAgendaContextDomainService<AgendaLoja> _contextFactoryLoja;
         private readonly IAgendaContextDomainService<AgendaColaborador> _contextFactoryColaborador;
+        private readonly IAgendaColaboradorDomainService _agendaColaboradorDomainService;
         public AgendaApplicationService(
             IAgendaContextDomainService<AgendaLoja> contextFactoryLoja,
             IAgendaContextDomainService<AgendaColaborador> contextFactoryColaborador,
+            IAgendaColaboradorDomainService agendaColaboradorDomainService,
             IAgendaDomainService agendaDomainService,
             IValidationService<Agenda> validation,
             INotificationContext notificationContext, IMapper mapper, IUnitOfWork unitOfWork,
@@ -47,6 +49,7 @@ namespace api.makebe.agenda.applications.Services.Agendas
             _contaEventCrossCuttingService = contaEventCrossCuttingService;
             _contextFactoryLoja = contextFactoryLoja;
             _contextFactoryColaborador = contextFactoryColaborador;
+            _agendaColaboradorDomainService = agendaColaboradorDomainService;
             _validationLoja = validationLoja;
             _validationColaborador = validationColaborador;
         }
@@ -114,7 +117,8 @@ namespace api.makebe.agenda.applications.Services.Agendas
                 if (payload?.Tipo == (int)TipoUsuario.Colaborador)
                 {
                     agendaColaborador.IdAgenda = agendaRetorno;
-                    await _contextFactoryColaborador.Persistir(agendaColaborador);
+                    var idAgendaColaborador = await _contextFactoryColaborador.Persistir(agendaColaborador);
+                    await _agendaColaboradorDomainService.AtualizarDiasBloqueados(idAgendaColaborador, agendaColaborador.DiaBloqueado);
                 }
 
                 _unitOfWork.Commit();

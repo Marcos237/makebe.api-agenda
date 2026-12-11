@@ -9,15 +9,18 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
     {
         private readonly IServicosRepository _servicosRepository;
         private readonly IAgendamentoColaboradorRepository _agendamentoColaboradorRepository;
+        private readonly IAgendaColaboradorRepository _agendaColaboradorRepository;
         private readonly IPeriodoDisponivelAgendamentoDomainService _periodoDisponivelAgendamentoDomainService;
 
         public PeriodoDisponivelAgendamentoApplicationService(
             IServicosRepository servicosRepository,
             IAgendamentoColaboradorRepository agendamentoColaboradorRepository,
+            IAgendaColaboradorRepository agendaColaboradorRepository,
             IPeriodoDisponivelAgendamentoDomainService periodoDisponivelAgendamentoDomainService)
         {
             _servicosRepository = servicosRepository;
             _agendamentoColaboradorRepository = agendamentoColaboradorRepository;
+            _agendaColaboradorRepository = agendaColaboradorRepository;
             _periodoDisponivelAgendamentoDomainService = periodoDisponivelAgendamentoDomainService;
         }
 
@@ -28,6 +31,10 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
 
             var servico = await _servicosRepository.BuscarPorId(request.IdServico);
             if (servico.Id == 0 || servico.Periodo <= 0)
+                return Enumerable.Empty<PeriodoDTO>();
+
+            var diasBloqueados = await _agendaColaboradorRepository.BuscarDiasBloqueadosPorColaboradorId(request.IdColaborador);
+            if (diasBloqueados.Any(dia => dia.Date == request.Data.Date))
                 return Enumerable.Empty<PeriodoDTO>();
 
             var agendas = await _agendamentoColaboradorRepository.BuscarPeriodosPorColaboradorId(request.IdColaborador);

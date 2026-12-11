@@ -17,6 +17,7 @@
         public int Tipo { get; set; }
         public string? RazaoSocial { get; set; }
         public string? Nome { get; set; }
+        public string[]? DiaBloqueado { get; set; }
 
     }
 }

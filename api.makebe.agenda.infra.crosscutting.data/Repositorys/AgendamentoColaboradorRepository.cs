@@ -57,7 +57,13 @@ namespace api.makebe.agenda.infra.data.Repositorys
                             ))
                           )
                         )
-                        );";
+                        OR EXISTS (
+                            SELECT 1
+                            FROM AgendaColaboradorDiaBloqueado acdb
+                            WHERE acdb.IdAgendaColaborador = ac.Id
+                              AND acdb.Ativo = 1
+                              AND DATE(acdb.DataBloqueada) = DATE(@DataInicio)
+                        ));";
             var retorno = await _dbAgenda.Connection.QueryAsync<AgendamentoDTO>(sql, new
             {
                 Id = idColaborador,

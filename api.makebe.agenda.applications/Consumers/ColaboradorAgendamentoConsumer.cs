@@ -49,6 +49,7 @@ namespace api.makebe.agenda.applications.Consumers
                         DataInicioAgendamento = x.DataInicioAgendamento,
                         IdAgendaSemanaInicio = x.IdAgendaSemanaInicio,
                         IdAgendaSemanaFim = x.IdAgendaSemanaFim,
+                        DiaBloqueado = x.DiaBloqueado,
                         DataTerminoAgendamento = x.DataTerminoAgendamento,
                         Servicos = servicos.Select(servico => new ServicoEvent
                         {

@@ -113,6 +113,7 @@ namespace api.makebe.agenda.infra.data.Repositorys
 
             string sqlBusca = $"{sql} LIMIT @TamanhoPagina OFFSET @RegistroInicial";
             paginacao.objetos = await _dbAgenda.Connection.QueryAsync<AgendaDTO>(sqlBusca, parametros) ?? Enumerable.Empty<AgendaDTO>();
+            await PopularDiasBloqueados(paginacao.objetos);
             return paginacao;
         }
 
@@ -120,6 +121,7 @@ namespace api.makebe.agenda.infra.data.Repositorys
         {
             var sql = @"SELECT 
                          a.id,
+                         ac.Id AS IdAgendaColaborador,
                          c.Id As IdColaborador, 
                          CAST(c.UsuarioId AS CHAR) AS UsuarioId,
                          ac.Bloqueado, 
@@ -139,6 +141,7 @@ namespace api.makebe.agenda.infra.data.Repositorys
                         WHERE  a.Status  = 1
                         AND a.Id = @Id";
             var response = await _dbAgenda.Connection.QueryFirstOrDefaultAsync<AgendaDTO>(sql, new { Id = id }) ?? new AgendaDTO();
+            await PopularDiasBloqueados(new[] { response });
             return response;
         }
 
@@ -173,7 +176,7 @@ namespace api.makebe.agenda.infra.data.Repositorys
                 Bloqueado = item.Bloqueado,
                 DataAtualizacao = item.DataAtualizacao,
                 Id = item.Id
-            }) > 0;
+            }, _dbAgenda.Transaction) > 0;
             return response;
         }
 
@@ -184,9 +187,73 @@ namespace api.makebe.agenda.infra.data.Repositorys
             return response;
         }
 
+        public async Task<int> BuscarIdPorAgendaId(int idAgenda)
+        {
+            const string sql = @"SELECT Id FROM AgendaColaborador WHERE IdAgenda = @IdAgenda ORDER BY Id DESC LIMIT 1";
+            return await _dbAgenda.Connection.QueryFirstOrDefaultAsync<int>(sql, new { IdAgenda = idAgenda });
+        }
+
+        public async Task<IEnumerable<DateTime>> BuscarDiasBloqueadosPorColaboradorId(int idColaborador)
+        {
+            const string sql = @"SELECT acdb.DataBloqueada
+                                 FROM AgendaColaboradorDiaBloqueado acdb
+                                 INNER JOIN AgendaColaborador ac ON ac.Id = acdb.IdAgendaColaborador
+                                 WHERE ac.IdColaborador = @IdColaborador AND acdb.Ativo = 1";
+            return await _dbAgenda.Connection.QueryAsync<DateTime>(sql, new { IdColaborador = idColaborador });
+        }
+
+        public async Task AtualizarDiasBloqueados(int idAgendaColaborador, IEnumerable<DateTime> diasBloqueados)
+        {
+            const string excluirSql = @"DELETE FROM AgendaColaboradorDiaBloqueado
+                                        WHERE IdAgendaColaborador = @IdAgendaColaborador";
+            await _dbAgenda.Connection.ExecuteAsync(excluirSql, new { IdAgendaColaborador = idAgendaColaborador }, _dbAgenda.Transaction);
+
+            var dias = diasBloqueados?.Distinct().ToList() ?? new List<DateTime>();
+            if (!dias.Any())
+                return;
+
+            const string inserirSql = @"INSERT INTO AgendaColaboradorDiaBloqueado
+                        (IdAgendaColaborador, DataBloqueada, DataCadastro, Ativo)
+                        VALUES (@IdAgendaColaborador, @DataBloqueada, @DataCadastro, @Ativo)";
+            await _dbAgenda.Connection.ExecuteAsync(inserirSql, dias.Select(data => new
+            {
+                IdAgendaColaborador = idAgendaColaborador,
+                DataBloqueada = data.Date,
+                DataCadastro = DateTime.Now,
+                Ativo = true
+            }), _dbAgenda.Transaction);
+        }
+
+        private async Task PopularDiasBloqueados(IEnumerable<AgendaDTO> agendas)
+        {
+            var lista = agendas?.Where(agenda => agenda.IdAgendaColaborador > 0).ToList() ?? new List<AgendaDTO>();
+            if (!lista.Any())
+                return;
+
+            const string sql = @"SELECT IdAgendaColaborador, DataBloqueada
+                                 FROM AgendaColaboradorDiaBloqueado
+                                 WHERE Ativo = 1 AND IdAgendaColaborador IN @Ids";
+            var dias = await _dbAgenda.Connection.QueryAsync<AgendaColaboradorDiaBloqueadoConsulta>(sql,
+                new { Ids = lista.Select(agenda => agenda.IdAgendaColaborador).Distinct().ToArray() });
+
+            foreach (var agenda in lista)
+                agenda.DiaBloqueado = dias
+                    .Where(dia => dia.IdAgendaColaborador == agenda.IdAgendaColaborador)
+                    .OrderBy(dia => dia.DataBloqueada)
+                    .Select(dia => dia.DataBloqueada.ToString("yyyy-MM-dd"))
+                    .ToList();
+        }
+
+        private sealed class AgendaColaboradorDiaBloqueadoConsulta
+        {
+            public int IdAgendaColaborador { get; set; }
+            public DateTime DataBloqueada { get; set; }
+        }
+
         public async Task<AgendaDTO> BuscarAgendaPorColaboradorId(int idColaborador)
         {
-            var sql = @"SELECT 
+            var sql = @"SELECT
+                            ac.Id AS IdAgendaColaborador,
                             a.IsBloqueadoHoje,
                             DATE_FORMAT(a.AgendaAbertaInicio, '%d/%m/%Y %H:%i:%s') AS AgendaAbertaInicio,
                             DATE_FORMAT(a.AgendaAbertaFim, '%d/%m/%Y %H:%i:%s') AS AgendaAbertaFim,
@@ -200,6 +267,7 @@ namespace api.makebe.agenda.infra.data.Repositorys
                         LIMIT 1";
 
             var response = await _dbAgenda.Connection.QueryFirstOrDefaultAsync<AgendaDTO>(sql, new { Id = idColaborador }) ?? new AgendaDTO();
+            await PopularDiasBloqueados(new[] { response });
             return response;
         }
 
@@ -227,6 +295,7 @@ namespace api.makebe.agenda.infra.data.Repositorys
 
             var response = await _dbAgenda.Connection.QueryAsync<AgendaDTO>(sql, new { IdColaborador = idColaborador })
                 ?? Enumerable.Empty<AgendaDTO>();
+            await PopularDiasBloqueados(response);
             return response;
         }
     }

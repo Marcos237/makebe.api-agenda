@@ -24,5 +24,6 @@
         public Decimal Periodo { get; set; }
         public string? NomeCliente { get; set; }
         public string? TelefoneCliente { get; set; }
+        public IEnumerable<string> DiaBloqueado { get; set; } = Enumerable.Empty<string>();
     }
 }

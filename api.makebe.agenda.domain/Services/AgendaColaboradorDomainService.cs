@@ -4,6 +4,7 @@ using api.makebe.agenda.domain.Entidades;
 using api.makebe.agenda.domain.Helpers;
 using api.makebe.agenda.domain.Interfaces.Repositorys;
 using api.makebe.agenda.domain.Interfaces.Services;
+using System.Globalization;
 
 namespace api.makebe.agenda.domain.Services
 {
@@ -52,8 +53,33 @@ namespace api.makebe.agenda.domain.Services
                 return await _repository.Salvar(agendaColaborador);
             }
 
+            var idAgendaColaborador = await _agendaColaboradorRepository.BuscarIdPorAgendaId(agendaColaborador.IdAgenda);
+            agendaColaborador.Id = idAgendaColaborador;
             await _repository.Atualizar(agendaColaborador);
-            return agendaColaborador.Id;
+            return idAgendaColaborador;
+        }
+
+        public async Task AtualizarDiasBloqueados(int idAgendaColaborador, IEnumerable<string>? diasBloqueados)
+        {
+            var dias = (diasBloqueados ?? Enumerable.Empty<string>())
+                .Where(dia => !string.IsNullOrWhiteSpace(dia))
+                .Select(ParseDataBloqueada)
+                .Distinct()
+                .ToList();
+
+            await _agendaColaboradorRepository.AtualizarDiasBloqueados(idAgendaColaborador, dias);
+        }
+
+        private static DateTime ParseDataBloqueada(string dia)
+        {
+            if (DateTime.TryParseExact(dia, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var data) ||
+                DateTime.TryParseExact(dia, "dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"),
+                    DateTimeStyles.None, out data) ||
+                DateTime.TryParse(dia, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out data))
+                return data.Date;
+
+            throw new ArgumentException($"Data bloqueada inválida: {dia}.", nameof(dia));
         }
     }
 }

@@ -9,5 +9,6 @@
         public DateTime DataCadastro { get; set; }
         public DateTime DataAtualizacao { get; set; }
         public bool Status { get; set; }
+        public string[]? DiaBloqueado { get; set; }
     }
 }

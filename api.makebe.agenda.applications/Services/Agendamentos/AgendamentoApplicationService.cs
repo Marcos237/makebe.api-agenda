@@ -6,6 +6,7 @@ using api.makebe.agenda.domain.Entidades;
 using api.makebe.agenda.domain.Extensions;
 using api.makebe.agenda.domain.Helpers;
 using api.makebe.agenda.domain.Interfaces.Services;
+using api.makebe.agenda.domain.Interfaces.Repositorys;
 using api.makebe.agenda.infra.crosscutting.Entidades;
 using api.makebe.agenda.infra.crosscutting.Events.Interfaces;
 using api.makebe.agenda.infra.crosscutting.Notifications.Interfaces;
@@ -31,12 +32,14 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
         private readonly IServicosDomainService _servicosDomainService;
         private readonly IEmailEnvioDomainService _emailEnvioDomainService;
         private readonly IBusEvent _busEvent;
+        private readonly IAgendaColaboradorRepository _agendaColaboradorRepository;
 
         public AgendamentoApplicationService(IAgendamentoDomainService agendamentoDomainService, INotificationContext notificationContext,
             IContaEventCrossCuttingService contaEventCrossCuttingService, IUsuarioEventCrossCuttingService usuarioEventCrossCuttingService,
             IUsuarioClienteConsultadosCrosCuttingService consultadosCrosCuttingService, IMapper mapper, IValidationService<AgendamentoDTO> validationService,
             IUsuarioSessaoDomainService usuarioSessaoDomainService, IServicosDomainService servicosDomainService,
-            IEmailEnvioDomainService emailEnvioDomainService, IBusEvent busEvent)
+            IEmailEnvioDomainService emailEnvioDomainService, IBusEvent busEvent,
+            IAgendaColaboradorRepository agendaColaboradorRepository)
         {
             _agendamentoDomainService = agendamentoDomainService;
             _notificationContext = notificationContext;
@@ -49,6 +52,7 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
             _servicosDomainService = servicosDomainService;
             _emailEnvioDomainService = emailEnvioDomainService;
             _busEvent = busEvent;
+            _agendaColaboradorRepository = agendaColaboradorRepository;
         }
         public async Task<ResponseModel<PaginacaoDTO<AgendamentoDTO>>> BuscarAgendamentoPaginado(PaginacaoDTO<AgendamentoDTO> paginacao, string usuario)
         {
@@ -81,8 +85,15 @@ namespace api.makebe.agenda.applications.Services.Agendamentos
         {
             var usuario = PropiedadesHelper.ParseGuidOrDefault(usuarioId);
             var conta = await _contaEventCrossCuttingService.BuscarContaPorId(usuario);
-            var idsUsuarios = new List<string>();
-            var response = await _agendamentoDomainService.BuscarPorAnoConta(ano, id, conta?.Id.ToString() ?? string.Empty);
+            var response = (await _agendamentoDomainService.BuscarPorAnoConta(ano, id, conta?.Id.ToString() ?? string.Empty)).ToList();
+            var diasBloqueados = await _agendaColaboradorRepository.BuscarDiasBloqueadosPorColaboradorId(id);
+            var diasBloqueadosFormatados = diasBloqueados
+                .OrderBy(dia => dia)
+                .Select(dia => dia.ToString("yyyy-MM-dd"))
+                .ToArray();
+
+            foreach (var agendamento in response)
+                agendamento.DiaBloqueado = diasBloqueadosFormatados;
 
             return ResponseModelHelper<AgendamentoDTO>.RetornarResponseModel(response, _notificationContext.Notifications);
         }
