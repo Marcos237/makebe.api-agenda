@@ -35,6 +35,8 @@ builder.Services.Configure<ApiSecurityOptions>(
 
 var chave = builder.Configuration["SysKey"]!.ToString();
 var key = Encoding.ASCII.GetBytes(chave);
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+var jwtAudience = builder.Configuration["Jwt:Audience"];
 var url = builder.Configuration["urlMakebe"] ?? "https://makebe2.ddns.net";
 
 
@@ -50,8 +52,10 @@ builder.Services.AddAuthentication(options =>
     {
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(key),
-        ValidateIssuer = false,
-        ValidateAudience = false
+        ValidateIssuer = true,
+        ValidIssuer = jwtIssuer,
+        ValidateAudience = true,
+        ValidAudience = jwtAudience
     };
 });
 builder.Services.AddAuthorization(auth =>
